@@ -22,6 +22,9 @@
 #include <scsi.h>
 #include <network.h>
 #include <ZuluSCSI_settings.h>
+#ifdef ZULUSCSI_R360_WIFI
+#include "../../src/ZuluSCSI_r360.h"
+#endif
 
 extern "C" {
 
@@ -625,11 +628,18 @@ int platform_network_wifi_channel()
 
 void cyw43_cb_process_ethernet(void *cb_data, int itf, size_t len, const uint8_t *buf)
 {
+#ifdef ZULUSCSI_R360_WIFI
+	if (r360_handle_rx(buf, len))
+		return;
+#endif
 	scsiNetworkEnqueue(buf, len);
 }
 
 void cyw43_cb_tcpip_set_link_down(cyw43_t *self, int itf)
 {
+#ifdef ZULUSCSI_R360_WIFI
+	r360_link(false);
+#endif
 	if (g_wifi_scan_suspend_reconnect)
 	{
 		logmsg("Link down from Wi-Fi to scan for hotspots");
@@ -642,6 +652,9 @@ void cyw43_cb_tcpip_set_link_down(cyw43_t *self, int itf)
 
 void cyw43_cb_tcpip_set_link_up(cyw43_t *self, int itf)
 {
+#ifdef ZULUSCSI_R360_WIFI
+	r360_link(true);
+#endif
 	char *ssid = platform_network_wifi_ssid();
 
 	// The link is genuinely up, so stop watching for a stalled association.

@@ -69,6 +69,7 @@
 #include "ZuluSCSI_buffer_control.h"
 #include "ZuluSCSI_audio.h"
 #include "ZuluSCSI_iotrace.h"
+#include "ZuluSCSI_r360.h"
 #include "ROMDrive.h"
 #include "custom_vendor_inquiry.h"
 #include "zpdb_profiles.h"
@@ -1765,6 +1766,10 @@ static void reinitSCSI(bool power_on_with_sd)
              " use a [SCSI<ID>] section instead");
     }
 #endif
+#ifdef ZULUSCSI_R360_WIFI
+    // Replay360: a patch staged over Wi-Fi is applied before the images are opened
+    r360_apply_pending_patch();
+#endif
     readSCSIDeviceConfig();
     findHDDImages();
 
@@ -1813,13 +1818,20 @@ static void reinitSCSI(bool power_on_with_sd)
 
 #ifdef ZULUSCSI_NETWORK
 
-  if (scsiDiskCheckAnyNetworkDevicesConfigured() && platform_network_supported())
+  bool r360_wifi = false;
+#ifdef ZULUSCSI_R360_WIFI
+  r360_wifi = r360_enabled();
+#endif
+  if ((scsiDiskCheckAnyNetworkDevicesConfigured() || r360_wifi) && platform_network_supported())
   {
     if (platform_network_init(scsiDev.boardCfg.wifiMACAddress))
     {
       if (scsiDev.boardCfg.wifiSSID[0] != '\0')
       {
         platform_network_wifi_join(scsiDev.boardCfg.wifiSSID, scsiDev.boardCfg.wifiPassword, false);
+#ifdef ZULUSCSI_R360_WIFI
+        if (r360_wifi) r360_wifi_start();
+#endif
       }
       else
       {
@@ -2490,6 +2502,9 @@ extern "C" void zuluscsi_main_loop(void)
 #ifdef ZULUSCSI_NETWORK
   platform_network_poll();
 #endif // ZULUSCSI_NETWORK
+#ifdef ZULUSCSI_R360_WIFI
+  r360_poll();
+#endif
 
 #ifdef PLATFORM_HAS_INITIATOR_MODE
   if (is_initiator)
